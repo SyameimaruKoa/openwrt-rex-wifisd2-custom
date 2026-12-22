@@ -64,6 +64,7 @@ ramips_setup_interfaces()
 	planex,mzk-ex300np|\
 	planex,mzk-ex750np|\
 	ravpower,rp-wd03|\
+	ratoc,rex-wifisd2|\
 	sercomm,na930|\
 	tplink,re200-v1|\
 	tplink,re210-v1|\
