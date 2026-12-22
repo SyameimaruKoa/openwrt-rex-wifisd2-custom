@@ -66,6 +66,10 @@
 	};
 };
 
+&i2c {
+	status = "okay";
+};
+
 &ehci {
 	status = "okay";
 };

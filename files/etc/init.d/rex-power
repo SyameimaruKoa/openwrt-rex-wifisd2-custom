@@ -1,0 +1,10 @@
+#!/bin/sh /etc/rc.common
+# Tell the power MCU to cut power on shutdown (I2C 0x0a, command 0x03).
+# Without this the board stays powered after the OS halts.
+
+START=99
+STOP=01
+
+shutdown() {
+    i2cset -y 0 0x0a 0x03 2>/dev/null
+}

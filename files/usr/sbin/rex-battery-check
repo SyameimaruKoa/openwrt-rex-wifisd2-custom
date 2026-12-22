@@ -1,0 +1,11 @@
+#!/bin/sh
+# Power off cleanly before the battery MCU cuts power on its own.
+# Charge-state semantics are unverified, so only the percent is trusted:
+# while charging the level will not fall to the threshold.
+pct=$(rex-battery percent) || exit 0
+charge=$(rex-battery charge) || charge=-1
+logger -t rex-battery "battery ${pct}% charge-state ${charge}"
+if [ "$pct" -le 5 ]; then
+    logger -t rex-battery "battery low (${pct}%), powering off"
+    poweroff
+fi

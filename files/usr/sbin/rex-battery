@@ -1,0 +1,30 @@
+#!/bin/sh
+# REX-WIFISD2 power MCU on I2C bus 0, address 0x0a.
+# Command 0x10 returns battery percent, command 0x01 returns charge state.
+# Protocol reverse-engineered from the stock kernel (I2C_Read_Battery_Volume).
+
+cmd_read() {
+    i2cset -y 0 0x0a "$1" 2>/dev/null || return 1
+    sleep 1
+    i2cget -y 0 0x0a 2>/dev/null
+}
+
+case "$1" in
+    -h|--help)
+        echo "Usage: rex-battery [percent|charge]"
+        echo "  percent  battery level in percent (default)"
+        echo "  charge   charge state byte from the power MCU"
+        ;;
+    charge)
+        v=$(cmd_read 0x01) || exit 1
+        printf '%d\n' "$v"
+        ;;
+    percent|"")
+        v=$(cmd_read 0x10) || exit 1
+        printf '%d\n' "$v"
+        ;;
+    *)
+        echo "Usage: rex-battery [percent|charge]" >&2
+        exit 1
+        ;;
+esac
