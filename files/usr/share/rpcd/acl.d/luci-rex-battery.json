@@ -3,11 +3,24 @@
 		"description": "Grant access to REX-WIFISD2 battery status display",
 		"read": {
 			"file": {
-				"/usr/sbin/rex-battery": [ "exec" ],
-				"/sys/kernel/debug/ieee80211/phy0/mt76/temperature": [ "read" ]
+				"/usr/sbin/rex-battery": [
+					"exec"
+				],
+				"/sys/kernel/debug/ieee80211/phy0/mt76/temperature": [
+					"read"
+				],
+				"/sbin/poweroff": [
+					"exec"
+				],
+				"/sbin/reboot": [
+					"exec"
+				]
 			},
 			"ubus": {
-				"file": [ "exec", "read" ]
+				"file": [
+					"exec",
+					"read"
+				]
 			}
 		}
 	}
