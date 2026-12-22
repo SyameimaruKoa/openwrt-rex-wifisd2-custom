@@ -1,0 +1,13 @@
+{
+	"luci-rex-battery": {
+		"description": "Grant access to REX-WIFISD2 battery status display",
+		"read": {
+			"file": {
+				"/usr/sbin/rex-battery": [ "exec" ]
+			},
+			"ubus": {
+				"file": [ "exec" ]
+			}
+		}
+	}
+}

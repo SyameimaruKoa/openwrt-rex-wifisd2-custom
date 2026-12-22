@@ -23,8 +23,8 @@ commit firewall
 set luci.main.lang='ja'
 commit luci
 delete system.ntp.server
-add_list system.ntp.server='ntp.nict.jp'
-add_list system.ntp.server='ntp.jst.mfeed.ad.jp'
+add_list system.ntp.server='time.google.com'
+add_list system.ntp.server='time.cloudflare.com'
 commit system
 EOF
 
