@@ -1,0 +1,38 @@
+#!/bin/sh
+# REX-WIFISD2 temperature from the MT7620 wmac BBP_R49 sensor.
+# Needs RT2X00_LIB_DEBUGFS for the rt2800 register debugfs entries.
+# The 25C reference code is EEPROM offset 0xd1 (factory partition);
+# on this unit it is 0xff (-1), so the result is approximate.
+
+case "$1" in
+    -h|--help)
+        echo "Usage: rex-temp [raw]"
+        echo "  (none)  approximate temperature in Celsius"
+        echo "  raw     signed BBP_R49 sensor value"
+        exit 0
+        ;;
+esac
+
+for d in /sys/kernel/debug/ieee80211/phy*/rt2800*/register; do
+    [ -w "$d/bbp_offset" ] || continue
+    echo 49 > "$d/bbp_offset" 2>/dev/null || continue
+    v=$(cat "$d/bbp_value" 2>/dev/null) || continue
+    raw=$(printf '%d' "$v" 2>/dev/null) || continue
+    [ "$raw" -gt 127 ] && raw=$((raw - 256))
+    if [ "$1" = "raw" ]; then
+        echo "$raw"
+    else
+        # ref25 = -1 (EEPROM 0xd1 = 0xff on this unit)
+        echo $((25 + (-1 - raw)))
+    fi
+    exit 0
+done
+
+# Fallback: MT7610E mt76 temperature (0 = uncalibrated on this unit)
+v=$(cat /sys/kernel/debug/ieee80211/phy0/mt76/temperature 2>/dev/null)
+if [ -n "$v" ] && [ "$v" != "0" ]; then
+    echo "$v"
+    exit 0
+fi
+
+exit 1

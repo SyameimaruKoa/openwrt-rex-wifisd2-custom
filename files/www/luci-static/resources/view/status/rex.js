@@ -8,7 +8,7 @@ return view.extend({
 		return Promise.all([
 			L.resolveDefault(fs.exec('/usr/sbin/rex-battery', [ 'percent' ]), {}),
 			L.resolveDefault(fs.exec('/usr/sbin/rex-battery', [ 'charge' ]), {}),
-			L.resolveDefault(fs.read('/sys/kernel/debug/ieee80211/phy0/mt76/temperature'), '')
+			L.resolveDefault(fs.exec('/usr/sbin/rex-temp', []), {})
 		]);
 	},
 
@@ -43,7 +43,7 @@ return view.extend({
 	render: function(data) {
 		var percent = parseInt((data[0].stdout || '').trim());
 		var charge = (data[1].stdout || '').trim();
-		var temp = parseInt((data[2] || '').trim());
+		var temp = parseInt(((data[2] || {}).stdout || '').trim());
 		var pc = isNaN(percent) ? null : Math.max(0, Math.min(100, percent));
 
 		var rows = [];

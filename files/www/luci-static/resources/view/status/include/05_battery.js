@@ -9,7 +9,7 @@ return baseclass.extend({
 		return Promise.all([
 			L.resolveDefault(fs.exec('/usr/sbin/rex-battery', [ 'percent' ]), {}),
 			L.resolveDefault(fs.exec('/usr/sbin/rex-battery', [ 'charge' ]), {}),
-			L.resolveDefault(fs.read('/sys/kernel/debug/ieee80211/phy0/mt76/temperature'), '')
+			L.resolveDefault(fs.exec('/usr/sbin/rex-temp', []), {})
 		]);
 	},
 
@@ -29,7 +29,7 @@ return baseclass.extend({
 			]));
 		}
 
-		var temp = parseInt((data[2] || '').trim());
+		var temp = parseInt(((data[2] || {}).stdout || '').trim());
 		table.appendChild(E('tr', { 'class': 'tr' }, [
 			E('td', { 'class': 'td left', 'width': '33%' }, [ _('Temperature') ]),
 			E('td', { 'class': 'td left' }, [ (!isNaN(temp) && temp !== 0) ? '%d °C'.format(temp) : '—' ])
