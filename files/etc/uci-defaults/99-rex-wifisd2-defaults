@@ -1,0 +1,20 @@
+#!/bin/sh
+
+uci -q batch <<'EOF'
+set system.@system[0].hostname='rex'
+set system.@system[0].timezone='JST-9'
+set system.@system[0].zonename='Asia/Tokyo'
+set network.lan.proto='dhcp'
+delete network.wan
+delete network.wan6
+set dhcp.lan.ignore='1'
+set firewall.@zone[0].input='ACCEPT'
+set firewall.@zone[0].output='ACCEPT'
+set firewall.@zone[0].forward='ACCEPT'
+commit system
+commit network
+commit dhcp
+commit firewall
+EOF
+
+exit 0
