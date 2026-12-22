@@ -5,6 +5,7 @@ set system.@system[0].hostname='rex'
 set system.@system[0].timezone='JST-9'
 set system.@system[0].zonename='Asia/Tokyo'
 set network.lan.proto='dhcp'
+delete network.lan.ipaddr
 delete network.wan
 delete network.wan6
 set dhcp.lan.ignore='1'
@@ -19,6 +20,9 @@ set firewall.@zone[0].forward='ACCEPT'
 commit system
 commit network
 commit dhcp
+delete firewall.@forwarding[0]
+delete firewall.@zone[1]
+set firewall.@defaults[0].forward='DROP'
 commit firewall
 set luci.main.lang='ja'
 commit luci
@@ -33,6 +37,10 @@ for r in radio0 radio1; do
     uci -q set wireless.$r.country='JP'
 done
 uci -q commit wireless
+
+# remove leftover wan rules (no router function)
+while uci -q delete firewall.@rule[0]; do :; done
+uci -q commit firewall
 
 # DHCP/DNS server kept installed but not autostarted (client-only device)
 /etc/init.d/dnsmasq disable
