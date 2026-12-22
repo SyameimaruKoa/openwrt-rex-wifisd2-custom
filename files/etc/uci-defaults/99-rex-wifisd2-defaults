@@ -8,6 +8,11 @@ set network.lan.proto='dhcp'
 delete network.wan
 delete network.wan6
 set dhcp.lan.ignore='1'
+set dhcp.lan.dhcpv6='disabled'
+set dhcp.lan.ra='disabled'
+set dhcp.lan.ndp='disabled'
+delete network.lan.ip6assign
+delete network.globals.ula_prefix
 set firewall.@zone[0].input='ACCEPT'
 set firewall.@zone[0].output='ACCEPT'
 set firewall.@zone[0].forward='ACCEPT'
