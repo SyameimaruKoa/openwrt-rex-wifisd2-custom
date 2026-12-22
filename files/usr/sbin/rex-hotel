@@ -1,0 +1,45 @@
+#!/bin/sh
+# rex-hotel - simple hotel-router mode toggle for REX-WIFISD2
+# Usage: rex-hotel on|off|status   (help: rex-hotel -h)
+# on : lan becomes 192.168.1.1/24 with DHCP server; connect the
+#      upstream Wi-Fi as a client on network 'wan' (Travelmate or
+#      Wireless > Scan > Join, network=wan), AP ifaces stay on lan.
+#      NAT/forwarding come from the wan firewall zone.
+# off: back to plain DHCP client, no DHCP server, no routing use.
+
+case "$1" in
+on)
+    uci set network.lan.proto='static'
+    uci set network.lan.ipaddr='192.168.1.1/24'
+    uci -q delete dhcp.lan.ignore
+    uci set dhcp.lan.start='100'
+    uci set dhcp.lan.limit='150'
+    uci set dhcp.lan.leasetime='12h'
+    uci commit network; uci commit dhcp
+    /etc/init.d/dnsmasq enable
+    /etc/init.d/network restart
+    /etc/init.d/dnsmasq restart
+    echo "hotel mode ON: lan 192.168.1.1, DHCP server running."
+    echo "Join upstream Wi-Fi with network=wan (Travelmate / Scan)."
+    ;;
+off)
+    uci set network.lan.proto='dhcp'
+    uci -q delete network.lan.ipaddr
+    uci set dhcp.lan.ignore='1'
+    uci commit network; uci commit dhcp
+    /etc/init.d/dnsmasq stop
+    /etc/init.d/dnsmasq disable
+    /etc/init.d/network restart
+    echo "hotel mode OFF: plain DHCP client."
+    ;;
+status)
+    echo "lan proto: $(uci -q get network.lan.proto)"
+    echo "dhcp ignore: $(uci -q get dhcp.lan.ignore)"
+    ;;
+-h|--help|"")
+    sed -n '2,10p' "$0" | sed 's/^# \?//'
+    ;;
+*)
+    echo "unknown: $1" >&2; exit 1
+    ;;
+esac

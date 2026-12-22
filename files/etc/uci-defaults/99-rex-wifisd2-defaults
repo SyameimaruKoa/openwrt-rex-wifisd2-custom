@@ -20,9 +20,6 @@ set firewall.@zone[0].forward='ACCEPT'
 commit system
 commit network
 commit dhcp
-delete firewall.@forwarding[0]
-delete firewall.@zone[1]
-set firewall.@defaults[0].forward='DROP'
 commit firewall
 set luci.main.lang='ja'
 commit luci
@@ -38,9 +35,7 @@ for r in radio0 radio1; do
 done
 uci -q commit wireless
 
-# remove leftover wan rules (no router function)
-while uci -q delete firewall.@rule[0]; do :; done
-uci -q commit firewall
+# wan zone/forwarding/rules stay: hotel-router mode via rex-hotel
 
 # DHCP/DNS server kept installed but not autostarted (client-only device)
 /etc/init.d/dnsmasq disable
