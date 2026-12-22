@@ -20,6 +20,18 @@ commit system
 commit network
 commit dhcp
 commit firewall
+set luci.main.lang='ja'
+commit luci
+delete system.ntp.server
+add_list system.ntp.server='ntp.nict.jp'
+add_list system.ntp.server='ntp.jst.mfeed.ad.jp'
+commit system
 EOF
+
+# wireless config may be generated after uci-defaults; set country if present
+for r in radio0 radio1; do
+    uci -q set wireless.$r.country='JP'
+done
+uci -q commit wireless
 
 exit 0
