@@ -34,4 +34,7 @@ for r in radio0 radio1; do
 done
 uci -q commit wireless
 
+# DHCP/DNS server kept installed but not autostarted (client-only device)
+/etc/init.d/dnsmasq disable
+
 exit 0
