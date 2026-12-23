@@ -13,6 +13,13 @@ case "$1" in
         ;;
 esac
 
+# MT7610E mt76 temperature (valid while the 5GHz radio is up)
+v=$(cat /sys/kernel/debug/ieee80211/phy0/mt76/temperature 2>/dev/null)
+if [ -n "$v" ] && [ "$v" != "0" ] && [ "$1" != "raw" ]; then
+    echo "$v"
+    exit 0
+fi
+
 for d in /sys/kernel/debug/ieee80211/phy*/rt2800*/register; do
     [ -w "$d/bbp_offset" ] || continue
     echo 49 > "$d/bbp_offset" 2>/dev/null || continue
@@ -27,12 +34,5 @@ for d in /sys/kernel/debug/ieee80211/phy*/rt2800*/register; do
     fi
     exit 0
 done
-
-# Fallback: MT7610E mt76 temperature (0 = uncalibrated on this unit)
-v=$(cat /sys/kernel/debug/ieee80211/phy0/mt76/temperature 2>/dev/null)
-if [ -n "$v" ] && [ "$v" != "0" ]; then
-    echo "$v"
-    exit 0
-fi
 
 exit 1
