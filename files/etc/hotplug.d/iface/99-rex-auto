@@ -1,0 +1,8 @@
+#!/bin/sh
+# rex-auto hotplug: re-evaluate slave/master on iface changes
+case "$ACTION" in
+ifup|ifdown)
+    [ "$INTERFACE" = "lan" ] || [ "$INTERFACE" = "wan" ] || exit 0
+    ( sleep 2; rex-auto check ) >/dev/null 2>&1 &
+    ;;
+esac

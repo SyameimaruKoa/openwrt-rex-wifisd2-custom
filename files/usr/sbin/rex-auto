@@ -1,0 +1,56 @@
+#!/bin/sh
+# rex-auto - DHCP present = slave, no DHCP = master
+# Usage: rex-auto check|status|enable|disable [-h]
+# check: if lan or wan holds a DHCP lease, stay slave (DHCP client,
+#        no DHCP server). Otherwise become master: lan static
+#        192.168.1.1 + DHCP server + AP on (rex-hotel on).
+# Runs from hotplug (iface up/down) and once after boot.
+
+STATE=/tmp/rex-auto.state
+
+has_lease() {
+    for i in lan wan usb; do
+        st=$(ubus call network.interface.$i status 2>/dev/null)
+        echo "$st" | grep -q '"proto": "dhcp"' && \
+        echo "$st" | grep -q '"up": true' && return 0
+    done
+    return 1
+}
+
+case "$1" in
+check)
+    [ -f /etc/rex-auto.disabled ] && exit 0
+    # give DHCP a chance after link-up
+    n=0
+    while [ $n -lt 6 ]; do
+        has_lease && break
+        sleep 5; n=$((n+1))
+    done
+    if has_lease; then
+        if [ "$(cat $STATE 2>/dev/null)" != "slave" ]; then
+            rex-hotel off >/dev/null 2>&1
+            echo slave > $STATE
+            logger -t rex-auto "DHCP lease present: slave mode"
+        fi
+    else
+        if [ "$(cat $STATE 2>/dev/null)" != "master" ]; then
+            rex-hotel on >/dev/null 2>&1
+            for s in default_radio0 default_radio1; do
+                uci -q set wireless.$s.disabled='0'
+                uci -q set wireless.$s.ssid='REX-WIFISD2'
+            done
+            uci commit wireless; wifi reload >/dev/null 2>&1
+            echo master > $STATE
+            logger -t rex-auto "no DHCP lease: master mode"
+        fi
+    fi
+    ;;
+status)
+    echo "mode: $(cat $STATE 2>/dev/null || echo unknown)"
+    has_lease && echo "dhcp: lease present" || echo "dhcp: no lease"
+    ;;
+enable)  rm -f /etc/rex-auto.disabled; echo enabled ;;
+disable) touch /etc/rex-auto.disabled; echo disabled ;;
+-h|--help|"") sed -n '2,8p' "$0" | sed 's/^# \?//' ;;
+*) echo "unknown: $1" >&2; exit 1 ;;
+esac
