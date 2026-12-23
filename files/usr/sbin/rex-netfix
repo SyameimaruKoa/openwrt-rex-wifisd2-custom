@@ -1,0 +1,55 @@
+#!/bin/sh
+# rex-netfix - multi-uplink / loop prevention for REX-WIFISD2
+# Usage: rex-netfix [-h]
+# - ethernet (br-lan: eth0 + AP) DHCP metric 10
+# - Wi-Fi client (sta) on wan, DHCP metric 20, never bridged into lan
+# - USB tether (usb0) DHCP metric 30
+# Same upstream via ethernet+Wi-Fi: sta is routed, not bridged,
+# so no L2 loop; metrics pick ethernet first.
+
+case "$1" in -h|--help) sed -n '2,9p' "$0" | sed 's/^# \?//'; exit 0;; esac
+
+uci set network.lan.proto='dhcp'
+uci set network.lan.metric='10'
+uci -q delete network.lan.ipaddr
+
+uci set network.wan='interface'
+uci set network.wan.proto='dhcp'
+uci set network.wan.metric='20'
+
+uci set network.usb='interface'
+uci set network.usb.device='usb0'
+uci set network.usb.proto='dhcp'
+uci set network.usb.metric='30'
+uci set network.usb.auto='1'
+
+# sta -> wan (routed), AP -> lan (bridged to ethernet)
+for s in $(uci show wireless | sed -n "s/^wireless\.\([^.]*\)\.mode='sta'$/\1/p"); do
+    uci set wireless.$s.network='wan'
+done
+for s in $(uci show wireless | sed -n "s/^wireless\.\([^.]*\)\.mode='ap'$/\1/p"); do
+    uci set wireless.$s.network='lan'
+done
+
+# travelmate manages the wan interface
+uci -q set travelmate.global.trm_iface='wan'
+
+# wan zone: accept management, include usb/wwan
+for z in 0 1 2; do
+    [ "$(uci -q get firewall.@zone[$z].name)" = "wan" ] && {
+        uci set firewall.@zone[$z].input='ACCEPT'
+        uci -q add_list firewall.@zone[$z].network='usb'
+        uci -q add_list firewall.@zone[$z].network='wwan'
+    }
+done
+
+uci commit network; uci commit wireless
+uci -q commit travelmate; uci commit firewall
+
+printf 'net.ipv4.conf.all.arp_ignore=1\nnet.ipv4.conf.all.arp_announce=2\n' \
+    > /etc/sysctl.d/99-rex-arp.conf
+sysctl -p /etc/sysctl.d/99-rex-arp.conf >/dev/null
+
+/etc/init.d/network restart
+/etc/init.d/firewall restart
+echo "rex-netfix applied: lan(metric10) wan/wifi(20) usb(30)"

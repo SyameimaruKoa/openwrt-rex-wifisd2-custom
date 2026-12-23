@@ -6,8 +6,16 @@ set system.@system[0].timezone='JST-9'
 set system.@system[0].zonename='Asia/Tokyo'
 set network.lan.proto='dhcp'
 delete network.lan.ipaddr
-delete network.wan
 delete network.wan6
+set network.lan.metric='10'
+set network.wan='interface'
+set network.wan.proto='dhcp'
+set network.wan.metric='20'
+set network.usb='interface'
+set network.usb.device='usb0'
+set network.usb.proto='dhcp'
+set network.usb.metric='30'
+set network.usb.auto='1'
 set dhcp.lan.ignore='1'
 set dhcp.lan.dhcpv6='disabled'
 set dhcp.lan.ra='disabled'
