@@ -1,0 +1,17 @@
+#!/bin/sh
+# rex-survey - channel utilization per wireless interface
+# Usage: rex-survey [-h]
+# Output: <iface> <freq MHz> <busy %>
+# Noise floor is not reported by mt76/rt2800 drivers; busy ratio
+# from survey active/busy time is the available substitute.
+
+case "$1" in -h|--help) sed -n '2,7p' "$0" | sed 's/^# \?//'; exit 0;; esac
+
+for dev in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}'); do
+    iw dev "$dev" survey dump 2>/dev/null | awk -v dev="$dev" '
+        /frequency:/ { freq=$2; inuse=($0 ~ /in use/) }
+        /channel active time:/ { active=$4 }
+        /channel busy time:/ { busy=$4;
+            if (inuse && active > 0)
+                printf "%s %s %.1f\n", dev, freq, busy * 100 / active }'
+done

@@ -8,7 +8,8 @@ return view.extend({
 		return Promise.all([
 			L.resolveDefault(fs.exec('/usr/sbin/rex-battery', [ 'percent' ]), {}),
 			L.resolveDefault(fs.exec('/usr/sbin/rex-battery', [ 'charge' ]), {}),
-			L.resolveDefault(fs.exec('/usr/sbin/rex-temp', []), {})
+			L.resolveDefault(fs.exec('/usr/sbin/rex-temp', []), {}),
+			L.resolveDefault(fs.exec('/usr/sbin/rex-survey', []), {})
 		]);
 	},
 
@@ -58,6 +59,23 @@ return view.extend({
 			E('td', { 'class': 'td left', 'width': '33%' }, '電源状態値'),
 			E('td', { 'class': 'td left' }, charge !== '' ? charge : '?')
 		]));
+		var survey = ((data[3] || {}).stdout || '').trim().split('\n').filter(function(l) { return l; });
+		if (!survey.length)
+			rows.push(E('tr', { 'class': 'tr' }, [
+				E('td', { 'class': 'td left', 'width': '33%' }, 'チャネル使用率'),
+				E('td', { 'class': 'td left' }, '—（無線インターフェースなし）')
+			]));
+		survey.forEach(function(line) {
+			var f = line.split(/\s+/);
+			var pct = parseFloat(f[2]);
+			rows.push(E('tr', { 'class': 'tr' }, [
+				E('td', { 'class': 'td left', 'width': '33%' }, 'チャネル使用率 (%s %s MHz)'.format(f[0], f[1])),
+				E('td', { 'class': 'td left' }, isNaN(pct) ? '?' : [
+					E('div', { 'class': 'cbi-progressbar', 'title': '%.1f%%'.format(pct) },
+						E('div', { 'style': 'width:%.2f%%'.format(Math.min(100, pct)) }))
+				])
+			]));
+		});
 		rows.push(E('tr', { 'class': 'tr' }, [
 			E('td', { 'class': 'td left', 'width': '33%' }, '温度 (MT7610E)'),
 			E('td', { 'class': 'td left' }, (!isNaN(temp) && temp !== 0) ? '%d °C'.format(temp) : '—（センサー値なし）')

@@ -17,6 +17,9 @@
 				],
 				"/usr/sbin/rex-temp": [
 					"exec"
+				],
+				"/usr/sbin/rex-survey": [
+					"exec"
 				]
 			},
 			"ubus": {
