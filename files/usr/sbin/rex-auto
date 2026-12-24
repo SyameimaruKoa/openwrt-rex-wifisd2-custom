@@ -1,56 +1,122 @@
 #!/bin/sh
-# rex-auto - DHCP present = slave, no DHCP = master
+# rex-auto - lan side DHCP present = slave, absent = master
 # Usage: rex-auto check|status|enable|disable [-h]
-# check: if lan or wan holds a DHCP lease, stay slave (DHCP client,
-#        no DHCP server). Otherwise become master: lan static
-#        192.168.1.1 + DHCP server + AP on (rex-hotel on).
-# Runs from hotplug (iface up/down) and once after boot.
+#
+# Decision is based on the LAN side only (ethernet + AP bridge).
+# wan (Wi-Fi client) and usb (tethering) are upstreams in master
+# mode; counting their leases would flip master back to slave as
+# soon as the upstream connects, then master again when lan still
+# has no DHCP server: flapping with a network restart each time.
+#
+# While master, lan is static so it cannot notice an upstream DHCP
+# server appearing on the wired side (e.g. plugged back into the
+# home LAN, where serving DHCP would be rogue). A periodic probe
+# (cron, 1 min) sends a DHCPDISCOVER on br-lan with a distinct
+# client-id that the local dnsmasq is configured to ignore; an
+# offer from any other server means slave. NOTE: busybox udhcpc
+# -c clientid support and dnsmasq id: matching are UNVERIFIED on
+# the device; verify before deploying.
 
 STATE=/tmp/rex-auto.state
+APSTATE=/etc/rex-auto.apstate
+LOCK=/tmp/rex-auto.lock
+PROBE_ID=0172657870726f6265
+PROBE_RESULT=/tmp/rex-auto.probe
 
-has_lease() {
-    for i in lan wan usb; do
-        st=$(ubus call network.interface.$i status 2>/dev/null)
-        echo "$st" | grep -q '"proto": "dhcp"' && \
-        echo "$st" | grep -q '"up": true' && return 0
+has_lan_lease() {
+    st=$(ubus call network.interface.lan status 2>/dev/null) || return 1
+    echo "$st" | grep -q '"proto": "dhcp"' || return 1
+    echo "$st" | grep -q '"up": true' || return 1
+    echo "$st" | grep -q '"ipv4-address"' || return 1
+    return 0
+}
+
+probe_external_dhcp() {
+    rm -f "$PROBE_RESULT"
+    # -n exit if lease fails, -q quit after lease, -R release on quit.
+    # The handler never configures an address; it only records the
+    # server id. Local dnsmasq must ignore this client-id:
+    #   dhcp-host=id:01:72:65:78:70:72:6f:62:65,ignore (in /etc/dnsmasq.conf)
+    # handler is a separate file (udhcpc -s takes a plain path):
+    # /usr/sbin/rex-auto-probe, recording $serverid on bound/renew
+    # to /tmp/rex-auto.probe and configuring nothing.
+    udhcpc -i br-lan -n -q -R -t 2 -T 2 -x 0x3d:$PROBE_ID \
+        -s /usr/sbin/rex-auto-probe >/dev/null 2>&1
+    [ -f "$PROBE_RESULT" ] || return 1
+    [ "$(cat "$PROBE_RESULT")" != "192.168.1.1" ]
+}
+
+save_and_enable_ap() {
+    [ -f "$APSTATE" ] && return 0
+    : > "$APSTATE"
+    for s in default_radio0 default_radio1; do
+        echo "$s disabled=$(uci -q get wireless.$s.disabled) ssid=$(uci -q get wireless.$s.ssid)" >> "$APSTATE"
+        uci -q set wireless.$s.disabled='0'
+        uci -q set wireless.$s.ssid='REX-WIFISD2'
     done
-    return 1
+    uci commit wireless
+}
+
+restore_ap() {
+    [ -f "$APSTATE" ] || return 0
+    while read -r s rest; do
+        d=$(echo "$rest" | sed -n 's/.*disabled=\([^ ]*\).*/\1/p')
+        ssid=$(echo "$rest" | sed -n 's/.*ssid=//p')
+        [ -n "$d" ] && uci -q set wireless.$s.disabled="$d"
+        [ -n "$ssid" ] && uci -q set wireless.$s.ssid="$ssid"
+    done < "$APSTATE"
+    rm -f "$APSTATE"
+    uci commit wireless
+}
+
+go_slave() {
+    [ "$(cat $STATE 2>/dev/null)" = "slave" ] && return 0
+    rex-hotel off >/dev/null 2>&1
+    restore_ap
+    wifi reload >/dev/null 2>&1
+    echo slave > $STATE
+    logger -t rex-auto "lan DHCP present: slave mode"
+}
+
+go_master() {
+    [ "$(cat $STATE 2>/dev/null)" = "master" ] && return 0
+    rex-hotel on >/dev/null 2>&1
+    save_and_enable_ap
+    wifi reload >/dev/null 2>&1
+    echo master > $STATE
+    logger -t rex-auto "no lan DHCP: master mode"
 }
 
 case "$1" in
 check)
     [ -f /etc/rex-auto.disabled ] && exit 0
-    # give DHCP a chance after link-up
+    mkdir "$LOCK" 2>/dev/null || exit 0
+    trap 'rmdir "$LOCK" 2>/dev/null' EXIT INT TERM
+    if [ "$(cat $STATE 2>/dev/null)" = "master" ]; then
+        # lan is static; only an external DHCP server ends master.
+        if probe_external_dhcp; then
+            go_slave
+        fi
+        exit 0
+    fi
+    # slave/unknown: give lan DHCP a chance after link-up.
     n=0
     while [ $n -lt 6 ]; do
-        has_lease && break
+        has_lan_lease && break
         sleep 5; n=$((n+1))
     done
-    if has_lease; then
-        if [ "$(cat $STATE 2>/dev/null)" != "slave" ]; then
-            rex-hotel off >/dev/null 2>&1
-            echo slave > $STATE
-            logger -t rex-auto "DHCP lease present: slave mode"
-        fi
+    if has_lan_lease; then
+        go_slave
     else
-        if [ "$(cat $STATE 2>/dev/null)" != "master" ]; then
-            rex-hotel on >/dev/null 2>&1
-            for s in default_radio0 default_radio1; do
-                uci -q set wireless.$s.disabled='0'
-                uci -q set wireless.$s.ssid='REX-WIFISD2'
-            done
-            uci commit wireless; wifi reload >/dev/null 2>&1
-            echo master > $STATE
-            logger -t rex-auto "no DHCP lease: master mode"
-        fi
+        go_master
     fi
     ;;
 status)
     echo "mode: $(cat $STATE 2>/dev/null || echo unknown)"
-    has_lease && echo "dhcp: lease present" || echo "dhcp: no lease"
+    has_lan_lease && echo "lan dhcp: lease present" || echo "lan dhcp: no lease"
     ;;
 enable)  rm -f /etc/rex-auto.disabled; echo enabled ;;
 disable) touch /etc/rex-auto.disabled; echo disabled ;;
--h|--help|"") sed -n '2,8p' "$0" | sed 's/^# \?//' ;;
+-h|--help|"") sed -n '2,20p' "$0" | sed 's/^# \?//' ;;
 *) echo "unknown: $1" >&2; exit 1 ;;
 esac

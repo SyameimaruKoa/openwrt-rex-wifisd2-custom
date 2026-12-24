@@ -1,0 +1,7 @@
+#!/bin/sh
+# rex-auto-probe - udhcpc handler for rex-auto external DHCP probe
+# Records the offering server id, configures nothing.
+case "$1" in
+bound|renew) echo "$serverid" > /tmp/rex-auto.probe ;;
+esac
+exit 0
