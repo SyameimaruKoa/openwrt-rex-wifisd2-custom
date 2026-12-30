@@ -1,0 +1,7 @@
+#!/bin/sh
+# rebind dropbear instances when uplink interfaces come up
+case "$ACTION:$INTERFACE" in
+ifup:wan|ifup:usb|ifup:lan)
+    /etc/init.d/dropbear restart >/dev/null 2>&1 &
+    ;;
+esac

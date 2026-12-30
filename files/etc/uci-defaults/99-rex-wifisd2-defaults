@@ -55,4 +55,22 @@ uci -q set firewall.@zone[1].input='ACCEPT'
 uci -q commit firewall
 /etc/init.d/dnsmasq enable
 
+# SSH: lan password allowed, wan/usb uplink key-only
+uci -q batch <<'EOD'
+set dropbear.main.Interface='lan'
+set dropbear.wan='dropbear'
+set dropbear.wan.enable='1'
+set dropbear.wan.Interface='wan'
+set dropbear.wan.Port='22'
+set dropbear.wan.PasswordAuth='off'
+set dropbear.wan.RootPasswordAuth='off'
+set dropbear.usb='dropbear'
+set dropbear.usb.enable='1'
+set dropbear.usb.Interface='usb'
+set dropbear.usb.Port='22'
+set dropbear.usb.PasswordAuth='off'
+set dropbear.usb.RootPasswordAuth='off'
+commit dropbear
+EOD
+
 exit 0
