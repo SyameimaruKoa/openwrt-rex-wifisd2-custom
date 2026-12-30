@@ -4,19 +4,21 @@ uci -q batch <<'EOF'
 set system.@system[0].hostname='rex'
 set system.@system[0].timezone='JST-9'
 set system.@system[0].zonename='Asia/Tokyo'
-set network.lan.proto='dhcp'
-delete network.lan.ipaddr
+set network.lan.proto='static'
+set network.lan.ipaddr='192.168.1.1/24'
 delete network.wan6
-set network.lan.metric='10'
 set network.wan='interface'
 set network.wan.proto='dhcp'
 set network.wan.metric='20'
 set network.usb='interface'
 set network.usb.device='usb0'
 set network.usb.proto='dhcp'
-set network.usb.metric='30'
+set network.usb.metric='10'
 set network.usb.auto='1'
-set dhcp.lan.ignore='1'
+set dhcp.lan.start='100'
+set dhcp.lan.limit='150'
+set dhcp.lan.leasetime='12h'
+set dhcp.lan.dhcpv4='server'
 set dhcp.lan.dhcpv6='disabled'
 set dhcp.lan.ra='disabled'
 set dhcp.lan.ndp='disabled'
@@ -41,11 +43,16 @@ EOF
 for r in radio0 radio1; do
     uci -q set wireless.$r.country='JP'
 done
+# constant router: 5GHz AP distributes, 2.4GHz is client uplink
+uci -q set wireless.default_radio0.disabled='0'
+uci -q set wireless.default_radio0.ssid='REX-WIFISD2'
+uci -q set wireless.default_radio1.disabled='1'
 uci -q commit wireless
 
-# wan zone/forwarding/rules stay: hotel-router mode via rex-hotel
-
-# DHCP/DNS server kept installed but not autostarted (client-only device)
-/etc/init.d/dnsmasq disable
+# constant router mode: wan zone input ACCEPT so LuCI/SSH reachable
+# from uplink side (USB tethering / 2.4GHz client) as well as lan
+uci -q set firewall.@zone[1].input='ACCEPT'
+uci -q commit firewall
+/etc/init.d/dnsmasq enable
 
 exit 0
